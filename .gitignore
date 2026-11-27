@@ -1,0 +1,11 @@
+# secrets and local state (SEC-03)
+.env
+env
+*.key
+id_ed25519*
+*.db
+*.db-wal
+*.db-shm
+/cc
+/cc.exe
+/dist/

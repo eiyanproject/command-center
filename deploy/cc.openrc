@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+# supervise-daemon respawns the process if it crashes (REL-02); plain
+# command_background would not.
+name="cc"
+description="Homelab Command Center"
+command="/opt/cc/cc"
+command_args="serve"
+command_user="cc:cc"
+supervisor="supervise-daemon"
+respawn_delay=3
+respawn_max=0
+output_logger="logger -t cc"
+error_logger="logger -t cc"
+
+depend() {
+    need net
+}
+
+start_pre() {
+    # load /etc/cc/env (KEY=VALUE lines, # comments allowed)
+    set -a
+    . /etc/cc/env
+    set +a
+}

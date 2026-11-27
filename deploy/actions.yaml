@@ -1,0 +1,111 @@
+# Command Center actions. Edited in git or from the UI (step-up TOTP). Commands are argv
+# arrays; params are validated and substituted per element; `sh -c` actions can't take params.
+# danger: safe | confirm | type_to_confirm. Executors: pct_exec (inside an LXC), qm_guest (VM), host (the node).
+
+# ---- status ----
+- slug: uptime
+  name: Uptime
+  icon: clock
+  category: Status
+  executor: pct_exec
+  command: ["uptime"]
+  targets: { running: true }
+
+- slug: disk-usage
+  name: Disk usage
+  icon: hard-drive
+  category: Status
+  executor: pct_exec
+  command: ["df", "-h", "/"]
+  targets: { running: true }
+
+- slug: failed-services
+  name: Failed services
+  icon: alert-triangle
+  category: Status
+  executor: pct_exec
+  command: ["sh", "-c", "command -v systemctl >/dev/null && systemctl --failed --no-legend || rc-status -c 2>/dev/null || true"]
+  targets: { running: true }
+
+- slug: os-release
+  name: OS release
+  category: Status
+  executor: pct_exec
+  command: ["cat", "/etc/os-release"]
+  targets: { running: true }
+
+# ---- maintenance ----
+- slug: apt-upgrade
+  name: Update packages (Debian/Ubuntu)
+  icon: package
+  color: blue
+  category: Maintenance
+  executor: pct_exec
+  command: ["sh", "-c", "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade"]
+  targets: { kind: lxc, os: debian, running: true }
+  danger: confirm
+  timeout: 900
+  parallelism: 3
+
+- slug: apk-upgrade
+  name: Update packages (Alpine)
+  icon: package
+  color: blue
+  category: Maintenance
+  executor: pct_exec
+  command: ["sh", "-c", "apk update && apk upgrade"]
+  targets: { kind: lxc, os: alpine, running: true }
+  danger: confirm
+  timeout: 600
+  parallelism: 3
+
+- slug: restart-service
+  name: Restart service
+  icon: rotate-cw
+  category: Maintenance
+  executor: pct_exec
+  command: ["systemctl", "restart", "{{ service }}"]
+  targets: { kind: lxc, running: true }
+  danger: confirm
+  params:
+    - name: service
+      type: string
+      pattern: '^[a-zA-Z0-9@._-]+$'
+
+- slug: journal-tail
+  name: Recent logs
+  category: Status
+  executor: pct_exec
+  command: ["journalctl", "-n", "{{ lines }}", "--no-pager"]
+  targets: { kind: lxc, os: debian, running: true }
+  params:
+    - name: lines
+      type: int
+      default: "50"
+      min: 1
+      max: 500
+
+# ---- node ----
+- slug: node-apt-refresh
+  name: Refresh node package lists
+  category: Node
+  executor: host
+  command: ["apt-get", "update"]
+  timeout: 300
+
+- slug: pve-status
+  name: Cluster status
+  category: Node
+  executor: host
+  command: ["pvecm", "status"]
+
+# ---- cluster ----
+# Only when a node is gone and the survivor has lost quorum: lets /etc/pve be written again.
+- slug: expected-votes-1
+  name: Set expected votes = 1
+  icon: shield-alert
+  color: red
+  category: Cluster
+  executor: host
+  command: ["pvecm", "expected", "1"]
+  danger: type_to_confirm
