@@ -29,6 +29,9 @@ test_create_sets_everything_up() {
   has "$STUB_LOG" "pveum user token add cc@pve cc-a --privsep 1"
   has "$STUB_LOG" "pveum acl modify /vms --tokens cc@pve!cc-a --roles CommandCenter"
   has "$STUB_LOG" "pveum acl modify /nodes --tokens cc@pve!cc-a --roles CommandCenter"
+  # privsep token = token ACLs AND user ACLs: the user needs the role too
+  has "$STUB_LOG" "pveum acl modify /vms --users cc@pve --roles CommandCenter"
+  has "$STUB_LOG" "pveum acl modify /nodes --users cc@pve --roles CommandCenter"
   has "$(CT202 /etc/cc/known_hosts)" "192.0.2.11,pve1 ssh-ed25519 AAAAnode1"
   has "$(CT202 /etc/cc/known_hosts)" "192.0.2.12,pve2 ssh-ed25519 AAAAkey-192.0.2.12"
   has "$(CT202 /etc/cc/pve-ca.pem)" "BEGIN CERTIFICATE"

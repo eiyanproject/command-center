@@ -176,6 +176,10 @@ else
     || die "could not store the token secret in CT $CTID"
   echo "  cc@pve!$H created, secret stored in the CT only"
 fi
+# A privsep token gets only what both it AND its user may do, so the role goes
+# on the user as well (cluster-wide, once covers every instance).
+pveum acl modify /vms --users cc@pve --roles CommandCenter
+pveum acl modify /nodes --users cc@pve --roles CommandCenter
 pveum acl modify /vms --tokens "cc@pve!$H" --roles CommandCenter
 pveum acl modify /nodes --tokens "cc@pve!$H" --roles CommandCenter
 
