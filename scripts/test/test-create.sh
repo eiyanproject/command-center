@@ -39,7 +39,7 @@ test_create_sets_everything_up() {
   has "$PVE_DIR/firewall/202.fw" "-source 192.0.2.0/24"
   has "$(CT202 /.net0)" "firewall=1"
   has "$(CT202 /opt/cc/cc)" "abc1234"
-  has "$T/run" "adduser"
+  has "$T/run" "adduser"; has "$T/run" "Enter a setup key"; hasnt "$T/run" "scan it"
 }
 
 test_create_never_prints_secret() {

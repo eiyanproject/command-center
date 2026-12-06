@@ -1,7 +1,7 @@
 // Command cc is the Homelab Command Center: one static binary per Proxmox node.
 //
 //	cc [serve]            run the server (config from CC_* env)
-//	cc adduser <name>     create the single user; reads the password from stdin, prints the TOTP URI
+//	cc adduser <name>     create the single user; reads the password from stdin, prints the TOTP setup key and URI
 //	cc demo               run against an in-memory fake cluster on 127.0.0.1:8090 (no Proxmox, no SSH)
 //	cc totp <secret>      print the current code for a base32 secret (demo/testing)
 //	cc version
@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -119,9 +120,20 @@ func adduser(name string) error {
 	if err := st.CreateUser(name, hash, enc); err != nil {
 		return err
 	}
-	fmt.Println("user created. Add this to your authenticator app (shown once):")
-	fmt.Println(uri)
+	writeTOTPSetup(os.Stdout, name, sec, uri)
 	return nil
+}
+
+// writeTOTPSetup tells the user how to add the TOTP secret. There is no QR
+// code: the key is typed (or pasted) into the app as a setup key.
+func writeTOTPSetup(w io.Writer, name, sec, uri string) {
+	fmt.Fprintf(w, "user %s created. Two-factor setup, shown once:\n\n", name)
+	fmt.Fprint(w, "In your authenticator app (Aegis, 2FAS, Google Authenticator, iOS Passwords...)\n")
+	fmt.Fprint(w, "choose \"Enter a setup key\" and paste this key (time-based, 6 digits):\n\n")
+	fmt.Fprintf(w, "  %s\n\n", sec)
+	fmt.Fprint(w, "Apps that take a link instead can use:\n\n")
+	fmt.Fprintf(w, "  %s\n\n", uri)
+	fmt.Fprint(w, "Then run `clear` so the key does not stay on screen.\n")
 }
 
 func serve(demo bool) error {

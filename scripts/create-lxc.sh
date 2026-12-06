@@ -239,9 +239,11 @@ echo "  ready on http://$IP:$CC_PORT"
 
 cat <<NEXT
 
-  Done. Create your login (shows the TOTP setup once - scan it):
+  Done. Create your login:
     pct exec $CTID -- su -s /bin/sh cc -c 'set -a; . /etc/cc/env; /opt/cc/cc adduser <name>'
-  Then open http://$IP:$CC_PORT over Tailscale. Save /etc/cc/env and
+  It asks for a password (12+ characters; it shows as you type), then prints
+  a two-factor key once. In your authenticator app choose
+  "Enter a setup key" and paste it (there is no QR code). Then open http://$IP:$CC_PORT over Tailscale. Save /etc/cc/env and
   /etc/cc/secret.key in your password manager.
 NEXT
 }
