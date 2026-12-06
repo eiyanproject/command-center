@@ -24,8 +24,18 @@ set -euo pipefail
 main() {
 SCRIPT_PATH=$0
 ORIG_ARGS=("$@")
-# shellcheck source=lib.sh
-source "$(cd "$(dirname "$0")" && pwd)/lib.sh"
+HERE=$(cd "$(dirname "$0")" && pwd)
+if [[ -f "$HERE/lib.sh" ]]; then
+  # shellcheck source=lib.sh
+  source "$HERE/lib.sh"
+else
+  # Downloaded on its own: borrow lib.sh from GitHub just long enough to make
+  # the checkout (ensure_checkout below), then the checkout's copy takes over.
+  LIB=$(mktemp)
+  curl -fsSL -o "$LIB" "${CC_RAW_BASE:-https://raw.githubusercontent.com/eiyanproject/command-center/${CC_BRANCH:-main}/scripts}/lib.sh"     || { echo "error: could not download lib.sh from GitHub" >&2; rm -f "$LIB"; exit 1; }
+  # shellcheck source=lib.sh
+  source "$LIB"; rm -f "$LIB"
+fi
 
 CTID=""; SNAPSHOT="no"; CONFIRM="no"; SELF_PULL="yes"
 while [[ $# -gt 0 ]]; do

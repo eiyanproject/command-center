@@ -107,3 +107,14 @@ t create_dies_without_metrics           test_create_dies_without_metrics
 t create_metrics_from_monitoring        test_create_metrics_from_monitoring
 t create_vmid_taken_elsewhere           test_create_vmid_taken_elsewhere
 t create_dies_when_not_ready            test_create_dies_when_not_ready
+
+# Downloaded on its own with curl, as the README says: no lib.sh next to it.
+test_create_standalone_download() {
+  mkdir -p "$T/command-center"; cp "$REPO/scripts/create-lxc.sh" "$T/command-center/"
+  cp "$REPO/scripts/lib.sh" "$STUB_RELEASE_DIR/lib.sh"      # what raw GitHub would serve
+  export CC_RAW_BASE="https://example.invalid/raw" CC_REPO_URL="$REPO"
+  bash "$T/command-center/create-lxc.sh" --ctid 202 --hostname cc-a --ip 192.0.2.202/24 --gw 192.0.2.1 --metrics http://x:8428 > "$T/run" 2>&1
+  has "$T/run" "Dry run"
+  expect [ -e "$T/command-center/.git" ]; expect [ -f "$T/command-center/scripts/lib.sh" ]
+}
+t create_standalone_download            test_create_standalone_download

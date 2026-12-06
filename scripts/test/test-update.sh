@@ -63,3 +63,13 @@ t update_rolls_back_when_not_ready test_update_rolls_back_when_not_ready
 t update_never_touches_config      test_update_never_touches_config
 t update_needs_ctid_when_ambiguous test_update_needs_ctid_when_ambiguous
 t update_snapshot_and_missing_keys test_update_snapshot_and_missing_keys
+
+test_update_standalone_download() {
+  make_ct 202 cc-a 192.0.2.202
+  mkdir -p "$T/command-center"; cp "$REPO/scripts/update-lxc.sh" "$T/command-center/"
+  cp "$REPO/scripts/lib.sh" "$STUB_RELEASE_DIR/lib.sh"
+  export CC_RAW_BASE="https://example.invalid/raw" CC_REPO_URL="$REPO"
+  bash "$T/command-center/update-lxc.sh" > "$T/run" 2>&1
+  has "$T/run" "Dry run"; expect [ -e "$T/command-center/.git" ]
+}
+t update_standalone_download       test_update_standalone_download
