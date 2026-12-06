@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+echo "wget $*" >> "$STUB_LOG"
+[[ ${STUB_READY:-1} == 1 ]] && echo '{"status":"ok"}'

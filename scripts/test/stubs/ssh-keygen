@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fake ssh-keygen -t ed25519 -N '' -C COMMENT -f FILE
+echo "ssh-keygen $*" >> "$STUB_LOG"
+f=""; c=""
+while [[ $# -gt 0 ]]; do case "$1" in -f) f=$2; shift 2 ;; -C) c=$2; shift 2 ;; *) shift ;; esac; done
+echo "PRIVATE KEY" > "$f"; echo "ssh-ed25519 AAAAgen $c" > "$f.pub"

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Fake curl: serves release files from $STUB_RELEASE_DIR by name.
+#   curl -fsSL -o FILE URL
+echo "curl $*" >> "$STUB_LOG"
+out=""; url=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in -o) out=$2; shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac
+done
+src="$STUB_RELEASE_DIR/$(basename "$url")"
+[[ -f "$src" ]] || exit 22
+if [[ -n "$out" ]]; then cp "$src" "$out"; else cat "$src"; fi

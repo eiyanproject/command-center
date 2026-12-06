@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+echo "pveam $*" >> "$STUB_LOG"
+echo "NAME                                                         SIZE"
+echo "local:vztmpl/alpine-3.22-default_20250617_amd64.tar.xz       3.21MB"

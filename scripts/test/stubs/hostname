@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# On the "host" prints the node name; inside a CT (hostname -I) its IP.
+if [[ "${1:-}" == -I ]]; then echo "${STUB_CT_IP:-}"; else echo "$STUB_NODE"; fi

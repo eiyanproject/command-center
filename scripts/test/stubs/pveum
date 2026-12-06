@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+echo "pveum $*" >> "$STUB_LOG"
+case "$1 $2" in
+  "user list")  [[ $STUB_USER_EXISTS == 1 ]] && echo '[{"userid":"cc@pve"}]' || echo '[]' ;;
+  "role list")  [[ $STUB_ROLE_EXISTS == 1 ]] && echo '[{"roleid":"CommandCenter"}]' || echo '[]' ;;
+  "user token")
+    case "$3" in
+      list) [[ $STUB_TOKEN_EXISTS == 1 ]] && echo "[{\"tokenid\":\"${STUB_TOKEN_NAME:-cc-a}\"}]" || echo '[]' ;;
+      add)  echo "{\"full-tokenid\":\"$4!$5\",\"info\":{\"privsep\":1},\"value\":\"$STUB_TOKEN_VALUE\"}" ;;
+      *) : ;;
+    esac ;;
+  *) : ;;
+esac

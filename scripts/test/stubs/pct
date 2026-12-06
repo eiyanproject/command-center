@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Fake pct. Each CT is a folder $STUB_CT_ROOT/<vmid>; paths inside it
+# (/etc/cc, /opt/cc, /root, /srv/monitoring, /etc/init.d) are rewritten to
+# that folder before `pct exec` runs the command on this machine.
+echo "pct $*" >> "$STUB_LOG"
+cmd=$1; shift
+ct() { echo "$STUB_CT_ROOT/$1"; }
+rewrite() {  # rewrite CTDIR STRING
+  local s=$2 p
+  for p in /etc/cc /opt/cc /root /srv/monitoring /etc/init.d; do s=${s//$p/$1$p}; done
+  printf '%s' "$s"
+}
+case "$cmd" in
+  list)
+    echo "VMID       Status     Lock         Name"
+    printf '%s' "${STUB_PCT_LIST:-}" | sed '/^$/d' ;;
+  status) [[ -d "$(ct "$1")" ]] && echo "status: running" || { echo "Configuration file 'nodes/x/lxc/$1.conf' does not exist" >&2; exit 2; } ;;
+  config) [[ -d "$(ct "$1")" ]] || exit 2; echo "hostname: $(cat "$(ct "$1")/.hostname")" ;;
+  create)
+    id=$1; d=$(ct "$id"); mkdir -p "$d/root" "$d/etc/cc" "$d/opt/cc" "$d/etc/init.d"
+    while [[ $# -gt 0 ]]; do
+      case "$1" in --hostname) echo "$2" > "$d/.hostname"; shift 2 ;;
+        --net0) ip=${2#*ip=}; ip=${ip%%/*}; echo "$ip" > "$d/.ip"; shift 2 ;; *) shift ;; esac
+    done ;;
+  push)
+    d=$(ct "$1"); dst="$d$3"; mkdir -p "$(dirname "$dst")"; cp "$2" "$dst" ;;
+  exec)
+    id=$1; shift; [[ "$1" == "--" ]] && shift
+    d=$(ct "$id"); [[ -d "$d" ]] || exit 2
+    export STUB_CT_IP; STUB_CT_IP=$(cat "$d/.ip" 2>/dev/null || true)
+    # install.sh needs apk, adduser and a real Alpine: emulate what it leaves.
+    if [[ "$*" == *install.sh* ]]; then
+      mkdir -p "$d/opt/cc" "$d/etc/cc" "$d/etc/init.d"
+      cp "$d/root/cc" "$d/opt/cc/cc"; chmod +x "$d/opt/cc/cc"
+      cp "$d/root/cc.openrc" "$d/etc/init.d/cc"
+      [[ -f "$d/etc/cc/env" ]] || cp "$d/root/env.example" "$d/etc/cc/env"
+      [[ -f "$d/etc/cc/actions.yaml" ]] || cp "$d/root/actions.yaml" "$d/etc/cc/actions.yaml"
+      exit 0
+    fi
+    args=(); for a in "$@"; do args+=("$(rewrite "$d" "$a")"); done
+    "${args[@]}" ;;
+  start|stop|set|snapshot|rollback|delsnapshot) [[ -d "$(ct "$1")" ]] || exit 2 ;;
+  *) echo "pct stub: unknown $cmd" >&2; exit 1 ;;
+esac

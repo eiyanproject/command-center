@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+echo "pvesh $*" >> "$STUB_LOG"
+case "$2" in
+  /cluster/resources) echo "$STUB_RESOURCES" ;;
+  /cluster/status)    echo "$STUB_CLUSTER_STATUS" ;;
+  *) echo "pvesh stub: unknown $*" >&2; exit 1 ;;
+esac

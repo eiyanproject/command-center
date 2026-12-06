@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fake ssh to another cluster node: prints that node's host key.
+echo "ssh $*" >> "$STUB_LOG"
+host=${*: -2:1}; host=${host#root@}
+echo "ssh-ed25519 AAAAkey-$host root@node"
