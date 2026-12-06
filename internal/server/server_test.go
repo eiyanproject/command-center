@@ -195,6 +195,20 @@ func TestReadyzFailsWhenInventoryStale(t *testing.T) {
 	}
 }
 
+// Monitoring down must not make cc "not ready": everything but the metrics
+// still works, and update-lxc.sh would roll back a good binary.
+func TestReadyzOKWhenMetricsDown(t *testing.T) {
+	e := newEnv(t)
+	e.srv.Status = status.New([]string{"http://127.0.0.1:1"})
+	c, m, _ := e.do("GET", "/readyz", nil)
+	if c != 200 || m["status"] != "degraded" {
+		t.Fatalf("%d %v", c, m)
+	}
+	if got := m["checks"].(map[string]any)["metrics"]; got == "ok" || got == nil {
+		t.Fatalf("metrics check should report the failure: %v", m)
+	}
+}
+
 type noPVE struct{}
 
 func (noPVE) Snapshot(context.Context) (*pve.Snapshot, error)              { return nil, io.EOF }

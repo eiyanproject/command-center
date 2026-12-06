@@ -266,7 +266,8 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]string{"status": "ok", "version": s.Cfg.Version})
 }
 
-// readyz: SQLite writable AND >=1 PVE node answered recently AND >=1 metrics store answers.
+// readyz: SQLite writable AND >=1 PVE node answered recently -> 200. No metrics
+// store answering only makes the status "degraded" (still 200).
 func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
@@ -286,14 +287,20 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 	} else {
 		checks["pve"] = "ok"
 	}
+	// Metrics are a warning, not a failure: with monitoring down everything
+	// but the live numbers still works (Home falls back to Proxmox's own).
+	degraded := false
 	if len(s.Status.URLs) > 0 {
 		if err := s.Status.Ping(ctx); err != nil {
-			checks["metrics"], ok = err.Error(), false
+			checks["metrics"], degraded = err.Error(), true
 		} else {
 			checks["metrics"] = "ok"
 		}
 	}
 	code, st := 200, "ok"
+	if degraded {
+		st = "degraded"
+	}
 	if !ok {
 		code, st = 503, "unavailable"
 	}
