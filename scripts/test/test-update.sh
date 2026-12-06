@@ -69,7 +69,7 @@ test_update_standalone_download() {
   mkdir -p "$T/command-center"; cp "$REPO/scripts/update-lxc.sh" "$T/command-center/"
   cp "$REPO/scripts/lib.sh" "$STUB_RELEASE_DIR/lib.sh"
   export CC_RAW_BASE="https://example.invalid/raw" CC_REPO_URL="$REPO"
-  bash "$T/command-center/update-lxc.sh" > "$T/run" 2>&1
+  bash "$T/command-center/update-lxc.sh" > "$T/run" 2>&1 || { cat "$T/run"; return 1; }
   has "$T/run" "Dry run"; expect [ -e "$T/command-center/.git" ]
 }
 t update_standalone_download       test_update_standalone_download

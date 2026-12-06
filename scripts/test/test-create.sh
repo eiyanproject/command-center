@@ -113,7 +113,7 @@ test_create_standalone_download() {
   mkdir -p "$T/command-center"; cp "$REPO/scripts/create-lxc.sh" "$T/command-center/"
   cp "$REPO/scripts/lib.sh" "$STUB_RELEASE_DIR/lib.sh"      # what raw GitHub would serve
   export CC_RAW_BASE="https://example.invalid/raw" CC_REPO_URL="$REPO"
-  bash "$T/command-center/create-lxc.sh" --ctid 202 --hostname cc-a --ip 192.0.2.202/24 --gw 192.0.2.1 --metrics http://x:8428 > "$T/run" 2>&1
+  bash "$T/command-center/create-lxc.sh" --ctid 202 --hostname cc-a --ip 192.0.2.202/24 --gw 192.0.2.1 --metrics http://x:8428 > "$T/run" 2>&1 || { cat "$T/run"; return 1; }
   has "$T/run" "Dry run"
   expect [ -e "$T/command-center/.git" ]; expect [ -f "$T/command-center/scripts/lib.sh" ]
 }
