@@ -23,7 +23,8 @@ die()  { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 # too, does not. set -E makes the trap reach into functions (main, helpers).
 report_failures() {
   set -E
-  trap 'rc=$?; printf "\033[31merror:\033[0m %s line %s: \"%s\" failed (exit %s)\n" "$(basename "${BASH_SOURCE[0]:-$0}")" "$LINENO" "$BASH_COMMAND" "$rc" >&2' ERR
+  # shellcheck disable=SC2154 # _cc_rc is set inside the trap text itself
+  trap '_cc_rc=$?; printf "\033[31merror:\033[0m %s line %s: \"%s\" failed (exit %s)\n" "$(basename "${BASH_SOURCE[0]:-$0}")" "$LINENO" "$BASH_COMMAND" "$_cc_rc" >&2' ERR
 }
 
 # ensure_checkout SCRIPT_PATH ARGS...
