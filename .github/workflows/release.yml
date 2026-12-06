@@ -1,0 +1,55 @@
+# Tests every push to main, then publishes the Linux binary to the release
+# tagged "latest". scripts/update-lxc.sh and create-lxc.sh download it from
+# there, so nothing in the homelab needs Go. A failing test publishes nothing.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Go checks
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Script checks
+        run: |
+          sudo apt-get install -y -qq shellcheck >/dev/null
+          shellcheck scripts/*.sh deploy/install.sh
+          bash scripts/test/run.sh
+
+      - name: Build
+        run: |
+          v=$(git rev-parse --short HEAD)
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+            go build -trimpath -ldflags "-s -w -X main.version=$v" -o dist/cc-linux-amd64 ./cmd/cc
+          echo "$v" > dist/version.txt
+          (cd dist && sha256sum cc-linux-amd64 version.txt > SHA256SUMS)
+
+      - name: Publish to the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || \
+            gh release create latest --title "latest (main)" \
+              --notes "Built from main on every push. Install and update with scripts/create-lxc.sh and scripts/update-lxc.sh."
+          gh release upload latest dist/cc-linux-amd64 dist/version.txt dist/SHA256SUMS --clobber
