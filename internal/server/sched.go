@@ -85,8 +85,8 @@ func (s *Server) UpdateScan(ctx context.Context) error {
 	failures := 0
 	next := map[int]int{}
 	for _, g := range snap.Guests {
-		if g.Kind != "lxc" || g.Status != "running" {
-			continue
+		if g.Kind != "lxc" || g.Status != "running" || (g.OSFamily != "debian" && g.OSFamily != "alpine") {
+			continue // only apt and apk are counted; an unknown OS is not guessed at
 		}
 		cmd := `apt-get -s upgrade 2>/dev/null | grep -c '^Inst '`
 		if g.OSFamily == "alpine" {

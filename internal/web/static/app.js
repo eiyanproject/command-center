@@ -275,6 +275,14 @@ function allowedOn(a, g) {
   return true;
 }
 
+// "running Alpine LXCs on eiyan tagged web": what the action's target rule asks for
+function describeTargets(a) {
+  const r = a.targets || {};
+  const os = { debian: 'Debian/Ubuntu', alpine: 'Alpine' }[r.os] || r.os;
+  const kind = r.kind === 'vm' || a.executor === 'qm_guest' ? 'VMs' : r.kind === 'lxc' || a.executor === 'pct_exec' ? 'LXCs' : 'guests';
+  return [r.running ? 'running' : '', os, kind].filter(Boolean).join(' ') + (r.node ? ' on ' + r.node : '') + (r.tag ? ' tagged ' + r.tag : '');
+}
+
 // ---- run an action (the confirm dialog shows the rendered command and the targets) ----
 function renderArgv(a, params) {
   return a.command.map(el => el.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => params[k] ?? `{{${k}}}`)).join(' ');
@@ -288,7 +296,9 @@ function targetBox(boxes, value, label, node) {
 
 async function runAction(a, g) {
   if (!a) { toast('That action is not defined in actions.yaml'); return; }
+  if (!g) await refresh().catch(() => {}); // the list is only polled on Home; pick targets from fresh data
   const inv = S.inv;
+  if (!inv) { toast('No inventory yet. Check that a Proxmox node is reachable, then try again.'); return; }
   const params = {};
   const res = await sheet((sh, close) => {
     const err = h('div', { class: 'err', role: 'alert' });
@@ -304,10 +314,17 @@ async function runAction(a, g) {
     const boxes = [];
     if (!g) {
       form.push(h('h2', {}, 'Targets'));
-      if (a.executor === 'host') inv.nodes.filter(n => n.status === 'online').forEach(n => form.push(targetBox(boxes, n.name, n.name)));
-      else {
-        form.push(h('div', { class: 'picks' }, inv.nodes.map(n => button({ class: 'btn sm', onclick: () => boxes.forEach(b => { b.checked = b.dataset.node === n.name; }) }, 'All on ' + n.name))));
-        inv.guests.filter(x => allowedOn(a, x)).forEach(x => form.push(targetBox(boxes, String(x.vmid), `${x.name} (${x.vmid}, ${x.node})`, x.node)));
+      if (a.executor === 'host') {
+        const online = inv.nodes.filter(n => n.status === 'online');
+        if (!online.length) form.push(h('p', { class: 'sub' }, 'No node is online, so there is nothing to run this on.'));
+        online.forEach(n => form.push(targetBox(boxes, n.name, n.name)));
+      } else {
+        const ok = inv.guests.filter(x => allowedOn(a, x));
+        if (!ok.length) form.push(h('p', { class: 'sub' }, `No ${describeTargets(a)} found, so there is nothing to run this on.`));
+        // one "All on <node>" per node that has a target; a button that ticks nothing is not shown
+        const nodes = inv.nodes.filter(n => ok.some(x => x.node === n.name));
+        if (nodes.length) form.push(h('div', { class: 'picks' }, nodes.map(n => button({ class: 'btn sm', onclick: () => boxes.forEach(b => { b.checked = b.dataset.node === n.name; }) }, 'All on ' + n.name))));
+        ok.forEach(x => form.push(targetBox(boxes, String(x.vmid), `${x.name} (${x.vmid}, ${x.node})`, x.node)));
       }
     }
     upd(); form.push(h('h2', {}, 'Command'), cmd);

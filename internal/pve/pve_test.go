@@ -159,3 +159,76 @@ func (f *flaky) Snapshot(context.Context) (*Snapshot, error) {
 	return &Snapshot{Guests: []Guest{{VMID: 1}}}, nil
 }
 func (f *flaky) Power(context.Context, Guest, string, func(string)) error { return nil }
+
+// The OS comes from each LXC's Proxmox config (ostype), read once per guest:
+// before this, every untagged guest was called "debian" and Alpine actions had
+// no targets.
+func TestSnapshotReadsOSTypeFromLXCConfig(t *testing.T) {
+	var cfgHits, failing atomic.Int32
+	failing.Store(1)
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api2/json/cluster/resources":
+			w.Write([]byte(`{"data":[
+ {"type":"node","node":"pve1","status":"online"},
+ {"type":"lxc","node":"pve1","vmid":120,"name":"jellyfin","status":"running"},
+ {"type":"lxc","node":"pve1","vmid":121,"name":"web","status":"running"},
+ {"type":"lxc","node":"pve1","vmid":122,"name":"flaky","status":"stopped"},
+ {"type":"lxc","node":"pve1","vmid":123,"name":"tagged","status":"running","tags":"debian"},
+ {"type":"lxc","node":"pve1","vmid":124,"name":"arch","status":"running"},
+ {"type":"qemu","node":"pve1","vmid":101,"name":"nas","status":"running"}]}`))
+		case "/api2/json/cluster/status":
+			w.Write([]byte(`{"data":[{"type":"cluster","quorate":1}]}`))
+		case "/api2/json/nodes/pve1/lxc/120/config":
+			cfgHits.Add(1)
+			w.Write([]byte(`{"data":{"ostype":"alpine","hostname":"jellyfin"}}`))
+		case "/api2/json/nodes/pve1/lxc/121/config":
+			cfgHits.Add(1)
+			w.Write([]byte(`{"data":{"ostype":"ubuntu"}}`))
+		case "/api2/json/nodes/pve1/lxc/122/config":
+			cfgHits.Add(1)
+			if failing.Load() == 1 {
+				http.Error(w, "boom", 500)
+				return
+			}
+			w.Write([]byte(`{"data":{"ostype":"debian"}}`))
+		case "/api2/json/nodes/pve1/lxc/124/config":
+			cfgHits.Add(1)
+			w.Write([]byte(`{"data":{"ostype":"archlinux"}}`))
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer s.Close()
+	c := client(t, map[string]*httptest.Server{"pve1": s}, []string{"pve1"})
+	osOf := func() map[int]string {
+		snap, err := c.Snapshot(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[int]string{}
+		for _, g := range snap.Guests {
+			m[g.VMID] = g.OSFamily
+		}
+		return m
+	}
+	got := osOf()
+	want := map[int]string{120: "alpine", 121: "debian", 122: "unknown", 123: "debian", 124: "archlinux", 101: "debian"}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("vmid %d: os %q, want %q", id, got[id], w)
+		}
+	}
+	if n := cfgHits.Load(); n != 4 {
+		t.Errorf("config reads on first snapshot: %d, want 4 (tagged guest and VM skipped)", n)
+	}
+	failing.Store(0)
+	got = osOf()
+	if got[122] != "debian" {
+		t.Errorf("a failed read must be retried: 122 is %q", got[122])
+	}
+	if n := cfgHits.Load(); n != 5 {
+		t.Errorf("config reads after second snapshot: %d, want 5 (only the failed one again)", n)
+	}
+}

@@ -72,7 +72,14 @@ type Config struct {
 type Client struct {
 	c    Config
 	http *http.Client
+
+	osMu    sync.Mutex
+	osCache map[int]osEntry // vmid -> ostype read from the LXC's config
 }
+
+// osEntry remembers the OS read for a guest; a new name for the same vmid
+// (a re-created container) reads it again.
+type osEntry struct{ name, os string }
 
 func New(c Config) (*Client, error) {
 	h := c.HTTP
@@ -96,7 +103,7 @@ func New(c Config) (*Client, error) {
 	if c.PollEvery == 0 {
 		c.PollEvery = time.Second
 	}
-	return &Client{c: c, http: h}, nil
+	return &Client{c: c, http: h, osCache: map[int]osEntry{}}, nil
 }
 
 func addr(a string) string {
@@ -235,6 +242,9 @@ func (c *Client) Snapshot(ctx context.Context) (*Snapshot, error) {
 				g.Status = "unknown"
 			}
 			g.OSFamily = osFamily(g, c.c.OSMap)
+			if g.OSFamily == "" {
+				g.OSFamily = c.lxcOS(ctx, n, g, down[g.Node])
+			}
 			s.Guests = append(s.Guests, g)
 		}
 		sort.Slice(s.Guests, func(i, j int) bool { return s.Guests[i].VMID < s.Guests[j].VMID })
@@ -247,6 +257,10 @@ func (c *Client) Snapshot(ctx context.Context) (*Snapshot, error) {
 	return nil, lastErr
 }
 
+// osFamily applies the owner's choices first: CC_OS_MAP, then a tag
+// (alpine, debian, ubuntu, or the same with "os-"). VMs without either are
+// assumed Debian-based. An LXC without either returns "" and its ostype is
+// read from Proxmox.
 func osFamily(g Guest, m map[int]string) string {
 	if v, ok := m[g.VMID]; ok {
 		return v
@@ -260,9 +274,49 @@ func osFamily(g Guest, m map[int]string) string {
 		}
 	}
 	if g.Kind == "vm" {
-		return "debian" // VMs are assumed Debian-based; override with CC_OS_MAP
+		return "debian" // override with CC_OS_MAP
 	}
-	return "debian"
+	return ""
+}
+
+// familyOf maps a Proxmox LXC ostype to the family actions match on. Ubuntu
+// and Devuan are Debian family (apt); anything else keeps its own name, so it
+// never matches an apt or apk action by mistake.
+func familyOf(ostype string) string {
+	switch ostype = strings.ToLower(strings.TrimSpace(ostype)); ostype {
+	case "ubuntu", "devuan":
+		return "debian"
+	case "":
+		return "unknown"
+	}
+	return ostype
+}
+
+// lxcOS reads the guest's ostype from its config once and caches it. When the
+// read fails, or the owning node is down and nothing is cached, it answers
+// "unknown" (never a guess) and tries again on the next snapshot.
+func (c *Client) lxcOS(ctx context.Context, via string, g Guest, nodeDown bool) string {
+	c.osMu.Lock()
+	e, ok := c.osCache[g.VMID]
+	c.osMu.Unlock()
+	if ok && e.name == g.Name {
+		return e.os
+	}
+	if nodeDown {
+		return "unknown"
+	}
+	var cfg struct {
+		OSType string `json:"ostype"`
+	}
+	path := fmt.Sprintf("/nodes/%s/lxc/%d/config", url.PathEscape(g.Node), g.VMID)
+	if err := c.do(ctx, c.c.Nodes[via], "GET", path, nil, &cfg); err != nil {
+		return "unknown"
+	}
+	fam := familyOf(cfg.OSType)
+	c.osMu.Lock()
+	c.osCache[g.VMID] = osEntry{name: g.Name, os: fam}
+	c.osMu.Unlock()
+	return fam
 }
 
 // Power runs start|shutdown|reboot|stop on the API of the node that owns the guest,

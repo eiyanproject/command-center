@@ -20,6 +20,16 @@ const demoActions = `
   danger: confirm
   timeout: 900
   parallelism: 3
+- slug: apk-upgrade
+  name: Update packages (Alpine)
+  icon: package
+  color: blue
+  category: Maintenance
+  executor: pct_exec
+  command: ["sh", "-c", "apk update && apk upgrade"]
+  targets: { kind: lxc, os: alpine, running: true }
+  danger: confirm
+  timeout: 600
 - slug: restart-service
   name: Restart service
   icon: rotate-cw

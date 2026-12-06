@@ -33,6 +33,11 @@ func NewDemo() *Demo {
 		mk(115, "recipes", "lxc", "pve2", "running"), mk(116, "lessons", "lxc", "pve2", "running"),
 		mk(200, "mon-pve2", "lxc", "pve2", "running"),
 	}
+	for i := range g {
+		if g[i].VMID == 113 { // one Alpine guest, so Alpine actions have a target
+			g[i].OSFamily = "alpine"
+		}
+	}
 	return &Demo{guests: g}
 }
 
