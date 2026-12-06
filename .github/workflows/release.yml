@@ -33,7 +33,7 @@ jobs:
       - name: Script checks
         run: |
           sudo apt-get install -y -qq shellcheck >/dev/null
-          shellcheck scripts/*.sh deploy/install.sh
+          shellcheck -x -P SCRIPTDIR scripts/*.sh deploy/install.sh
           bash scripts/test/run.sh
 
       - name: Build

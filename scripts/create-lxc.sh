@@ -159,6 +159,7 @@ else
   [[ $TOKEN_EXISTS == yes ]] && pveum user token remove cc@pve "$H"
   # The secret goes from pveum straight into the CT through the pipe: it is
   # never in a variable here, on screen or in a log.
+  # shellcheck disable=SC2016 # $v is expanded inside the CT, on purpose
   pveum user token add cc@pve "$H" --privsep 1 --comment "command-center $H" --output-format json \
     | json_value value \
     | pct exec "$CTID" -- sh -c 'IFS= read -r v || [ -n "$v" ]; [ -n "$v" ] || exit 1; sed -i "s|^CC_PVE_TOKEN_SECRET=.*|CC_PVE_TOKEN_SECRET=$v|" /etc/cc/env' \
