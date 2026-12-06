@@ -1,10 +1,12 @@
 # make check = what must be green before a deploy (SEC-06: includes govulncheck)
-.PHONY: check test vet vuln build linux bench demo
-check: vet test vuln
+.PHONY: check test vet vuln scripts build linux bench demo
+check: vet test vuln scripts
 vet:
 	go vet ./...
 test:
 	go test ./...
+scripts:
+	bash scripts/test/run.sh
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 build:

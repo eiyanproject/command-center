@@ -55,7 +55,8 @@ internal/status   PromQL reader
 internal/metrics  Prometheus text registry
 internal/server   HTTP API, WebSockets, terminal bridge, scheduler
 internal/web      embedded frontend (vanilla JS, vendored xterm.js)
-deploy/           env.example, actions.yaml, cc.openrc, install.sh, deploy.sh, create-ct.sh, monitoring/
+deploy/           env.example, actions.yaml, cc.openrc, install.sh (in-CT installer), monitoring/
+scripts/          create-lxc.sh, update-lxc.sh, lib.sh (host side), test/ (stub-based tests)
 ```
 
 ## Develop
@@ -66,15 +67,23 @@ go test ./...
 ```
 `go test -race` needs cgo (Linux/CI); the Windows dev box has none.
 
-## Deploy (never done automatically)
+## Install and update (from the Proxmox host)
 
-Everything below changes the cluster, so each script prints its plan and does nothing without `--yes`.
+Like the other homelab systems: run on each node's Proxmox host, from `/home/scripts/command-center`. Every script prints its plan and changes nothing without `--yes`. GitHub builds the binary on each push to `main` (`.github/workflows/release.yml`, the `latest` release); nothing in the homelab needs Go.
 
-1. **Proxmox, once:** create the API token and role (`pveum user token add`; the role needs `VM.Audit` and `VM.PowerMgmt`), add the app's SSH key to root's `authorized_keys` with `from="<cc ips>"`, build `known_hosts` and compare fingerprints.
-2. **On the node:** `deploy/create-ct.sh --yes 202 cc-pve1 192.0.2.202/24 192.0.2.1` (checks VMID/IP are free cluster-wide).
-3. **In the CT:** copy `dist/cc` and `deploy/*`, run `install.sh --yes`, edit `/etc/cc/env`, run `cc adduser <name>` once, `rc-service cc restart`.
-4. **Updates:** `deploy/deploy.sh --yes cc-pve1=192.0.2.202 cc-pve2=192.0.2.203` (builds, installs one instance at a time, gates on `/readyz`, rolls back to `cc.prev`).
-5. **Monitoring:** copy `deploy/monitoring/services.json.snippet` into your scrape targets file and `rules-command-center.yml` into its alerting provisioning.
+```bash
+mkdir -p /home/scripts/command-center && cd /home/scripts/command-center
+curl -fsSLO https://raw.githubusercontent.com/eiyanproject/command-center/main/scripts/create-lxc.sh
+bash create-lxc.sh --ctid 202 --hostname cc-a --ip 192.0.2.202/24 --gw 192.0.2.1          # plan
+bash create-lxc.sh --ctid 202 --hostname cc-a --ip 192.0.2.202/24 --gw 192.0.2.1 --yes    # create
+pct exec 202 -- su -s /bin/sh cc -c 'set -a; . /etc/cc/env; /opt/cc/cc adduser <name>'   # your login, once
+
+/home/scripts/command-center/scripts/update-lxc.sh --snapshot --yes                      # later updates
+```
+
+`create-lxc.sh` makes the CT and sets up everything it needs: a per-instance API token (the secret goes straight into the CT), an SSH key generated inside the CT and allowed from its IP only, every node's host keys pinned from Proxmox's own copies, the cluster CA, `/etc/cc/env` and a firewall rule. Re-running it skips what is done. `update-lxc.sh` verifies the release checksum before touching anything, keeps `cc.prev`, and rolls back if `/readyz` does not answer. Both scripts are tested against stub Proxmox commands: `bash scripts/test/run.sh`.
+
+Monitoring (optional): copy `deploy/monitoring/services.json.snippet` into your scrape targets and `rules-command-center.yml` into its alerting provisioning. The full runbook lives in the project's docs vault (`Deployment`).
 
 ## Backup and recovery
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run INSIDE the Alpine CT (cc-pve1 / cc-pve2). Idempotent. Prints the plan; changes
+# Run INSIDE the Alpine CT. scripts/create-lxc.sh pushes and runs it for you. Idempotent. Prints the plan; changes
 # nothing without --yes (same convention as the monitoring scripts).
 #
 #   ./install.sh [--yes]        expects ./cc, ./cc.openrc, ./env.example, ./actions.yaml next to it
