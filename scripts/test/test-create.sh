@@ -121,3 +121,22 @@ test_create_standalone_download() {
   expect [ -e "$T/command-center/.git" ]; expect [ -f "$T/command-center/scripts/lib.sh" ]
 }
 t create_standalone_download            test_create_standalone_download
+
+# Second instance: cc@pve and the role exist (made by the first), the token is
+# new. The plan line used to end on a false [[ ]] and set -e stopped silently.
+test_create_second_instance_plan() {
+  export STUB_USER_EXISTS=1 STUB_ROLE_EXISTS=1 STUB_TOKEN_EXISTS=0
+  create --metrics http://192.0.2.201:8428 > "$T/run" 2>&1 || { cat "$T/run"; return 1; }
+  has "$T/run" "create cc@pve!cc-a"; has "$T/run" "Dry run"
+  hasnt "$T/run" "user cc@pve,"
+}
+t create_second_instance_plan    test_create_second_instance_plan
+
+# A step that fails without a message of its own must still say where.
+test_create_names_silent_failure() {
+  mkdir -p "$T/bin"; printf '#!/usr/bin/env bash\nexit 3\n' > "$T/bin/pveam"; chmod +x "$T/bin/pveam"
+  export PATH="$T/bin:$PATH"
+  if create --metrics http://192.0.2.201:8428 > "$T/run" 2>&1; then echo "should have failed"; return 1; fi
+  has "$T/run" "create-lxc.sh line"
+}
+t create_names_silent_failure    test_create_names_silent_failure

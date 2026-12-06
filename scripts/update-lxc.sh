@@ -37,6 +37,7 @@ else
   source "$LIB"; rm -f "$LIB"
 fi
 
+report_failures
 CTID=""; SNAPSHOT="no"; CONFIRM="no"; SELF_PULL="yes"
 while [[ $# -gt 0 ]]; do
   case "$1" in

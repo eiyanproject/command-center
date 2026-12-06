@@ -17,6 +17,15 @@ say()  { printf '\n\033[36m==>\033[0m %s\n' "$*"; }
 warn() { printf '  \033[33mwarning:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
+# report_failures: set -e stops on any failing command, and some checks hide
+# that command's own output - so say where it stopped instead of exiting
+# silently. The scripts call this; the test harness, which sources this file
+# too, does not. set -E makes the trap reach into functions (main, helpers).
+report_failures() {
+  set -E
+  trap 'rc=$?; printf "\033[31merror:\033[0m %s line %s: \"%s\" failed (exit %s)\n" "$(basename "${BASH_SOURCE[0]:-$0}")" "$LINENO" "$BASH_COMMAND" "$rc" >&2' ERR
+}
+
 # ensure_checkout SCRIPT_PATH ARGS...
 # These scripts push files from the repo (deploy/) into the CT, so they need
 # a checkout. A copy fetched with curl makes the host folder a checkout and

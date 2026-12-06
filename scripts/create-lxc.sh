@@ -42,6 +42,7 @@ else
   source "$LIB"; rm -f "$LIB"
 fi
 
+report_failures
 CTID=""; H=""; IPC=""; GW=""; METRICS=""; STORAGE="local-lvm"; BRIDGE="vmbr0"
 CONFIRM="no"; SELF_PULL="yes"
 while [[ $# -gt 0 ]]; do
@@ -116,7 +117,11 @@ ct_has "grep -qE '^CC_PVE_TOKEN_SECRET=.+' /etc/cc/env" && SECRET_SET=yes
 ct_has "test -f /etc/cc/id_ed25519" && KEY_EXISTS=yes
 if [[ $TOKEN_EXISTS == yes && $SECRET_SET == yes ]]; then token_plan="cc@pve!$H exists, secret in the CT - keep"
 elif [[ $TOKEN_EXISTS == yes ]]; then token_plan="cc@pve!$H exists but the CT has no secret - recreate it"
-else token_plan="create cc@pve!$H$( [[ $USER_EXISTS == no ]] && echo ", user cc@pve")$( [[ $ROLE_EXISTS == no ]] && echo ", role CommandCenter")"; fi
+else
+  token_plan="create cc@pve!$H"
+  if [[ $USER_EXISTS == no ]]; then token_plan+=", user cc@pve"; fi
+  if [[ $ROLE_EXISTS == no ]]; then token_plan+=", role CommandCenter"; fi
+fi
 DC_FW=OFF; grep -qE '^enable:[[:space:]]*1' "$PVE_DIR/firewall/cluster.fw" 2>/dev/null && DC_FW=on
 
 cat <<PLAN
