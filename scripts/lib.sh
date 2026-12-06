@@ -5,7 +5,7 @@
 
 # Overridable for the tests; the defaults are the real Proxmox paths.
 PVE_DIR=${PVE_DIR:-/etc/pve}
-SSH_HOST_KEY=${SSH_HOST_KEY:-/etc/ssh/ssh_host_ed25519_key.pub}
+SSH_KEY_DIR=${SSH_KEY_DIR:-/etc/ssh}
 CC_REPO_URL=${CC_REPO_URL:-https://github.com/eiyanproject/command-center.git}
 CC_BRANCH=${CC_BRANCH:-main}
 CC_RELEASE_BASE=${CC_RELEASE_BASE:-https://github.com/eiyanproject/command-center/releases/download/latest}
@@ -153,6 +153,25 @@ json_value() {
 json_guests() {
   perl -MJSON::PP -e 'local $/; my $d = decode_json(<STDIN>);
     printf "%s %s %s\n", $_->{vmid}, $_->{node} // "", $_->{name} // "" for @$d'
+}
+
+# node_host_keys NAME IP LOCAL(0|1) -> known_hosts lines "IP,NAME TYPE KEY",
+# one per host key type the node has (the app accepts whichever the node
+# offers, so all of them must be pinned). The local node's keys are read from
+# disk. Another node's come over the root SSH that the cluster already
+# trusts, checked strictly against Proxmox's own known_hosts for that node -
+# never trust-on-first-use.
+node_host_keys() {
+  local name=$1 ip=$2 local_=$3 keys
+  if [[ "$local_" == 1 ]]; then
+    keys=$(cat "$SSH_KEY_DIR"/ssh_host_*_key.pub 2>/dev/null) || return 1
+  else
+    local kh=() f="$PVE_DIR/nodes/$name/ssh_known_hosts"
+    [[ -f "$f" ]] && kh=(-o "UserKnownHostsFile=$f")
+    keys=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -o "HostKeyAlias=$name" "${kh[@]}"       "root@$ip" 'cat /etc/ssh/ssh_host_*_key.pub') || return 1
+  fi
+  [[ -n "$keys" ]] || return 1
+  awk -v h="$ip,$name" 'NF >= 2 { print h, $1, $2 }' <<<"$keys"
 }
 
 # wait_ready CTID -> 0 once /readyz answers inside the CT.

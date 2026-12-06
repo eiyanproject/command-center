@@ -15,12 +15,13 @@ case "$cmd" in
     echo "VMID       Status     Lock         Name"
     printf '%s' "${STUB_PCT_LIST:-}" | sed '/^$/d' ;;
   status) [[ -d "$(ct "$1")" ]] && echo "status: running" || { echo "Configuration file 'nodes/x/lxc/$1.conf' does not exist" >&2; exit 2; } ;;
-  config) [[ -d "$(ct "$1")" ]] || exit 2; echo "hostname: $(cat "$(ct "$1")/.hostname")" ;;
+  config) d=$(ct "$1"); [[ -d "$d" ]] || exit 2; echo "hostname: $(cat "$d/.hostname")"
+    [[ -f "$d/.net0" ]] && echo "net0: $(cat "$d/.net0")"; true ;;
   create)
     id=$1; d=$(ct "$id"); mkdir -p "$d/root" "$d/etc/cc" "$d/opt/cc" "$d/etc/init.d"
     while [[ $# -gt 0 ]]; do
       case "$1" in --hostname) echo "$2" > "$d/.hostname"; shift 2 ;;
-        --net0) ip=${2#*ip=}; ip=${ip%%/*}; echo "$ip" > "$d/.ip"; shift 2 ;; *) shift ;; esac
+        --net0) echo "$2" > "$d/.net0"; ip=${2#*ip=}; ip=${ip%%/*}; echo "$ip" > "$d/.ip"; shift 2 ;; *) shift ;; esac
     done ;;
   push)
     d=$(ct "$1"); dst="$d$3"; mkdir -p "$(dirname "$dst")"; cp "$2" "$dst" ;;
@@ -39,6 +40,7 @@ case "$cmd" in
     fi
     args=(); for a in "$@"; do args+=("$(rewrite "$d" "$a")"); done
     "${args[@]}" ;;
-  start|stop|set|snapshot|rollback|delsnapshot) [[ -d "$(ct "$1")" ]] || exit 2 ;;
+  set) d=$(ct "$1"); [[ -d "$d" ]] || exit 2; [[ "${2:-}" == --net0 ]] && echo "$3" > "$d/.net0"; true ;;
+  start|stop|snapshot|rollback|delsnapshot) [[ -d "$(ct "$1")" ]] || exit 2 ;;
   *) echo "pct stub: unknown $cmd" >&2; exit 1 ;;
 esac

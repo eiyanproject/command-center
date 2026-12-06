@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fake ssh to another cluster node: prints that node's host key.
+# Fake ssh to another cluster node: prints that node's host keys.
 echo "ssh $*" >> "$STUB_LOG"
-host=${*: -2:1}; host=${host#root@}
+for a in "$@"; do [[ "$a" == root@* ]] && host=${a#root@}; done
 echo "ssh-ed25519 AAAAkey-$host root@node"
+echo "ssh-rsa AAAArsa-$host root@node"

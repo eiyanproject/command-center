@@ -17,7 +17,7 @@ setup() {
   T=$(mktemp -d)
   export PATH="$HERE/stubs:$ORIG_PATH"
   export STUB_LOG="$T/stub.log" STUB_CT_ROOT="$T/ct" STUB_RELEASE_DIR="$T/release"
-  export PVE_DIR="$T/pve" SSH_HOST_KEY="$T/ssh_host_ed25519_key.pub"
+  export PVE_DIR="$T/pve" SSH_KEY_DIR="$T/ssh"
   export CC_RELEASE_BASE="https://example.invalid/releases/download/latest"
   export CC_POLL_SLEEP=0 CC_POLL_TRIES=3
   export STUB_NODE=pve1 STUB_READY=1 STUB_TOKEN_VALUE="SECRET-1234-uuid"
@@ -25,9 +25,10 @@ setup() {
   export STUB_RESOURCES='[]'
   export STUB_CLUSTER_STATUS='[{"type":"cluster","name":"lab"},{"type":"node","name":"pve1","ip":"192.0.2.11","local":1},{"type":"node","name":"pve2","ip":"192.0.2.12","local":0}]'
   unset STUB_PCT_LIST
-  mkdir -p "$STUB_CT_ROOT" "$STUB_RELEASE_DIR" "$PVE_DIR/priv" "$PVE_DIR/firewall"
+  mkdir -p "$STUB_CT_ROOT" "$STUB_RELEASE_DIR" "$PVE_DIR/priv" "$PVE_DIR/firewall" "$SSH_KEY_DIR"
   : > "$STUB_LOG"; : > "$PVE_DIR/priv/authorized_keys"
-  echo "ssh-ed25519 AAAAnode1 root@pve1" > "$SSH_HOST_KEY"
+  echo "ssh-ed25519 AAAAnode1 root@pve1" > "$SSH_KEY_DIR/ssh_host_ed25519_key.pub"
+  echo "ssh-rsa AAAArsa1 root@pve1" > "$SSH_KEY_DIR/ssh_host_rsa_key.pub"
   echo "-----BEGIN CERTIFICATE-----" > "$PVE_DIR/pve-root-ca.pem"
   make_release abc1234
 }
@@ -45,6 +46,7 @@ make_ct() {  # make_ct CTID HOSTNAME IP
   local d="$STUB_CT_ROOT/$1"
   mkdir -p "$d/etc/cc" "$d/opt/cc" "$d/etc/init.d"
   echo "$2" > "$d/.hostname"; echo "$3" > "$d/.ip"
+  echo "name=eth0,bridge=vmbr0,hwaddr=BC:24:11:00:00:01,ip=$3/24,gw=192.0.2.1,firewall=1" > "$d/.net0"
   sed 's/^CC_PVE_TOKEN_SECRET=.*/CC_PVE_TOKEN_SECRET=old-secret/' "$REPO/deploy/env.example" > "$d/etc/cc/env"
   cp "$REPO/deploy/actions.yaml" "$d/etc/cc/actions.yaml"
   printf '#!/bin/sh\necho old0000\n' > "$d/opt/cc/cc"; chmod +x "$d/opt/cc/cc"
@@ -106,6 +108,14 @@ test_json_nodes() {
   expect [ "$(json_nodes <<<"$STUB_CLUSTER_STATUS" | tr '\n' ';')" = "pve1 192.0.2.11 1;pve2 192.0.2.12 0;" ]
 }
 
+test_node_host_keys() {
+  node_host_keys pve1 192.0.2.11 1 > "$T/k1"; node_host_keys pve2 192.0.2.12 0 > "$T/k2"
+  has "$T/k1" "192.0.2.11,pve1 ssh-ed25519 AAAAnode1"; has "$T/k1" "192.0.2.11,pve1 ssh-rsa AAAArsa1"
+  has "$T/k2" "192.0.2.12,pve2 ssh-ed25519 AAAAkey-192.0.2.12"
+  has "$STUB_LOG" "StrictHostKeyChecking=yes"; has "$STUB_LOG" "HostKeyAlias=pve2"
+}
+
+t node_host_keys                 test_node_host_keys
 t auth_key_added                 test_auth_key_added
 t auth_key_replaced_not_duplicated test_auth_key_replaced_not_duplicated
 t fw_file_network                test_fw_file_network

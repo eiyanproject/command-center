@@ -14,7 +14,7 @@ for f in cc cc.openrc env.example actions.yaml; do
   [ -f "$here/$f" ] || { say "install: missing $here/$f" >&2; exit 1; }
 done
 say "Plan:"
-run apk add --no-cache ca-certificates tzdata openssh-client
+run apk add --no-cache ca-certificates tzdata openssh-client openssh-keygen
 id cc >/dev/null 2>&1 || run adduser -D -H -s /sbin/nologin cc
 run mkdir -p /opt/cc /var/lib/cc/backup /etc/cc
 run install -m 0755 "$here/cc" /opt/cc/cc
