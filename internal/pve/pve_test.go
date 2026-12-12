@@ -27,26 +27,26 @@ func fakePVE(t *testing.T, quorate int, hits *atomic.Int32) *httptest.Server {
 			hits.Add(1)
 		}
 		if !strings.HasPrefix(r.Header.Get("Authorization"), "PVEAPIToken=cc@pve!t=") {
-			http.Error(w, "no", 401)
+			http.Error(w, "no", http.StatusUnauthorized)
 			return
 		}
 		switch {
 		case r.URL.Path == "/api2/json/cluster/resources":
-			w.Write([]byte(resources))
+			_, _ = w.Write([]byte(resources))
 		case r.URL.Path == "/api2/json/cluster/status":
-			json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{{"type": "cluster", "quorate": quorate}}})
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{{"type": "cluster", "quorate": quorate}}})
 		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/status/reboot"):
 			if quorate == 0 {
 				http.Error(w, "cluster not ready - no quorum?", 500)
 				return
 			}
-			w.Write([]byte(`{"data":"UPID:pve1:1"}`))
+			_, _ = w.Write([]byte(`{"data":"UPID:pve1:1"}`))
 		case strings.Contains(r.URL.Path, "/tasks/"):
 			if polls.Add(1) < 2 {
-				w.Write([]byte(`{"data":{"status":"running"}}`))
+				_, _ = w.Write([]byte(`{"data":{"status":"running"}}`))
 				return
 			}
-			w.Write([]byte(`{"data":{"status":"stopped","exitstatus":"OK"}}`))
+			_, _ = w.Write([]byte(`{"data":{"status":"stopped","exitstatus":"OK"}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -169,7 +169,7 @@ func TestSnapshotReadsOSTypeFromLXCConfig(t *testing.T) {
 	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api2/json/cluster/resources":
-			w.Write([]byte(`{"data":[
+			_, _ = w.Write([]byte(`{"data":[
  {"type":"node","node":"pve1","status":"online"},
  {"type":"lxc","node":"pve1","vmid":120,"name":"jellyfin","status":"running"},
  {"type":"lxc","node":"pve1","vmid":121,"name":"web","status":"running"},
@@ -178,23 +178,23 @@ func TestSnapshotReadsOSTypeFromLXCConfig(t *testing.T) {
  {"type":"lxc","node":"pve1","vmid":124,"name":"arch","status":"running"},
  {"type":"qemu","node":"pve1","vmid":101,"name":"nas","status":"running"}]}`))
 		case "/api2/json/cluster/status":
-			w.Write([]byte(`{"data":[{"type":"cluster","quorate":1}]}`))
+			_, _ = w.Write([]byte(`{"data":[{"type":"cluster","quorate":1}]}`))
 		case "/api2/json/nodes/pve1/lxc/120/config":
 			cfgHits.Add(1)
-			w.Write([]byte(`{"data":{"ostype":"alpine","hostname":"jellyfin"}}`))
+			_, _ = w.Write([]byte(`{"data":{"ostype":"alpine","hostname":"jellyfin"}}`))
 		case "/api2/json/nodes/pve1/lxc/121/config":
 			cfgHits.Add(1)
-			w.Write([]byte(`{"data":{"ostype":"ubuntu"}}`))
+			_, _ = w.Write([]byte(`{"data":{"ostype":"ubuntu"}}`))
 		case "/api2/json/nodes/pve1/lxc/122/config":
 			cfgHits.Add(1)
 			if failing.Load() == 1 {
 				http.Error(w, "boom", 500)
 				return
 			}
-			w.Write([]byte(`{"data":{"ostype":"debian"}}`))
+			_, _ = w.Write([]byte(`{"data":{"ostype":"debian"}}`))
 		case "/api2/json/nodes/pve1/lxc/124/config":
 			cfgHits.Add(1)
-			w.Write([]byte(`{"data":{"ostype":"archlinux"}}`))
+			_, _ = w.Write([]byte(`{"data":{"ostype":"archlinux"}}`))
 		default:
 			t.Errorf("unexpected request %s", r.URL.Path)
 			http.NotFound(w, r)

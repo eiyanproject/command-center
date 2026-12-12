@@ -111,7 +111,7 @@ func (r *Reader) Guests(ctx context.Context) (map[int]Metrics, string, error) {
 
 // Ping reports whether any store answers (used by /readyz).
 func (r *Reader) Ping(ctx context.Context) error {
-	var last error = errors.New("no metrics stores configured")
+	last := errors.New("no metrics stores configured")
 	for _, base := range r.URLs {
 		if _, err := r.query(ctx, base, "vector(1)"); err == nil {
 			return nil

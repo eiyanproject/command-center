@@ -1,0 +1,16 @@
+# Mutation tests (gremlins) on GitHub's runners: too heavy for the homelab box.
+# Run by hand after a major change or a fix: Actions -> Mutation -> Run
+# workflow. Never fails on surviving mutants; it lists them in the summary.
+name: Mutation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    uses: eiyanproject/homelab/.github/workflows/mutation.yml@main
+    with:
+      language: go

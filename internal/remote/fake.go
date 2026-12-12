@@ -76,7 +76,7 @@ type echoPTY struct {
 
 func (p *echoPTY) Read(b []byte) (int, error) { return p.pr.Read(b) }
 func (p *echoPTY) Write(b []byte) (int, error) {
-	go p.pw.Write([]byte(strings.ToUpper(string(b))))
+	go func() { _, _ = p.pw.Write([]byte(strings.ToUpper(string(b)))) }()
 	return len(b), nil
 }
 func (p *echoPTY) Close() error                { p.pw.Close(); p.pr.Close(); return nil }

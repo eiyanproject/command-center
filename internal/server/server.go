@@ -165,8 +165,10 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
+		// Accepted (Semgrep): plain websockets are allowed to this same host only,
+		// for the live views when the panel is opened over HTTP on the LAN.
 		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "+
-			"connect-src 'self' ws://"+r.Host+" wss://"+r.Host+"; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+			"connect-src 'self' ws://"+r.Host+" wss://"+r.Host+"; frame-ancestors 'none'; base-uri 'none'; form-action 'self'") // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
 		start := s.Now()
 		rec := &statusRecorder{ResponseWriter: w, code: 200}
 		next.ServeHTTP(rec, r)
@@ -191,8 +193,6 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 }
 
 func itoa(i int) string { return strconv.Itoa(i) }
-
-type ctxKey struct{}
 
 // authed requires a session; unsafe methods also need Origin + CSRF token.
 // stepUp additionally requires a fresh TOTP step-up.

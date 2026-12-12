@@ -64,11 +64,11 @@ func (s *Store) migrate() error {
 			return err
 		}
 		if _, err := tx.Exec(string(b)); err != nil {
-			tx.Rollback()
+			_ = tx.Rollback()
 			return fmt.Errorf("migration %s: %w", n, err)
 		}
 		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version=%d`, v)); err != nil {
-			tx.Rollback()
+			_ = tx.Rollback()
 			return err
 		}
 		if err := tx.Commit(); err != nil {
@@ -195,7 +195,7 @@ func (s *Store) CreateJob(j *Job, a Audit) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	argv, _ := json.Marshal(j.Argv)
 	r, err := tx.Exec(`INSERT INTO job(parent_job_id,action_slug,target_vmid,target_name,target_node,username,rendered_argv,status,created_at)
 		VALUES(?,?,?,?,?,?,?,'queued',?)`, j.ParentID, j.Action, j.TargetVMID, j.TargetName, j.TargetNode, j.User, string(argv), now())
@@ -369,7 +369,7 @@ func (s *Store) BackupTo(ctx context.Context, path string) error {
 	if strings.ContainsAny(path, "'\x00") {
 		return errors.New("bad backup path")
 	}
-	_, err := s.DB.ExecContext(ctx, `VACUUM INTO '`+path+`'`)
+	_, err := s.DB.ExecContext(ctx, `VACUUM INTO ?`, path)
 	return err
 }
 

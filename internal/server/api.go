@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -89,6 +88,9 @@ func (s *Server) loginTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.throttle.Success(ip)
 	ss := s.sess.Create(user, uid, ip)
+	// Accepted (Semgrep): Secure is set whenever the request came over HTTPS;
+	// plain-HTTP LAN access would lose the cookie if it were always set.
+	// nosemgrep: go.lang.security.audit.net.cookie-missing-secure.cookie-missing-secure
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: ss.ID, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Secure: isHTTPS(r), MaxAge: s.Cfg.AbsTTLMin * 60})
 	s.audit(r, user, "login.success", nil)
@@ -97,6 +99,8 @@ func (s *Server) loginTOTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request, ss *auth.Session) {
 	s.sess.Destroy(ss.ID)
+	// Accepted (Semgrep): Secure follows the request, as at login.
+	// nosemgrep: go.lang.security.audit.net.cookie-missing-secure.cookie-missing-secure
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: isHTTPS(r)})
 	s.audit(r, ss.User, "logout", nil)
 	w.WriteHeader(204)
@@ -480,7 +484,8 @@ func (s *Server) getActionsYAML(w http.ResponseWriter, r *http.Request, ss *auth
 		return
 	}
 	w.Header().Set("Content-Type", "application/yaml")
-	_, _ = w.Write(b)
+	// Not HTML: served as application/yaml with nosniff (see wrap), so no XSS.
+	_, _ = w.Write(b) // nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter
 }
 
 func (s *Server) putActionsYAML(w http.ResponseWriter, r *http.Request, ss *auth.Session) {
@@ -527,15 +532,4 @@ func writeAtomic(path string, b []byte) error {
 	}
 	_ = os.Chmod(tmp.Name(), 0o644)
 	return os.Rename(tmp.Name(), path)
-}
-
-// ---- sorted helper used by the UI payloads ----
-
-func sortedKeys(m map[string]bool) []string {
-	k := make([]string, 0, len(m))
-	for s := range m {
-		k = append(k, s)
-	}
-	sort.Strings(k)
-	return k
 }

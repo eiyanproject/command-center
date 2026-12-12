@@ -1,0 +1,20 @@
+# The shared homelab Go checks (gofmt, vet, golangci-lint, build, tests with a
+# coverage gate, govulncheck, Semgrep), run on the homelab runner (CT 117).
+# The gate is today's coverage rounded down: raise it as tests are added.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    uses: eiyanproject/homelab/.github/workflows/go.yml@main
+    with:
+      coverage-min: 57
+      runs-on: '["self-hosted","homelab"]'

@@ -513,7 +513,7 @@ func TestWebSocketJobStreamAndOneTimeTicket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.CloseNow()
+	defer func() { _ = c.CloseNow() }()
 	sawChunk, sawDone := false, false
 	for !sawDone {
 		_, b, err := c.Read(ctx)

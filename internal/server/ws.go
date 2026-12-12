@@ -37,7 +37,7 @@ func (s *Server) wsJob(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer c.CloseNow()
+	defer func() { _ = c.CloseNow() }()
 	ctx := r.Context()
 	after, _ := strconv.Atoi(r.URL.Query().Get("after"))
 	ch, cancel := s.Jobs.Subscribe(id) // subscribe before reading, so nothing is missed
@@ -150,7 +150,7 @@ func (s *Server) wsTerminal(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer c.CloseNow()
+	defer func() { _ = c.CloseNow() }()
 	c.SetReadLimit(1 << 20)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()

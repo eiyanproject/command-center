@@ -1,0 +1,9 @@
+# golangci-lint v2. The shared homelab CI runs it with these settings.
+# std-error-handling skips unchecked errors from Close, Flush, Fprint* and
+# similar calls, where there is nothing useful to do with the error (it was
+# golangci-lint's default before v2). Every other error is still checked.
+version: "2"
+linters:
+  exclusions:
+    presets:
+      - std-error-handling

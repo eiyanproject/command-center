@@ -84,9 +84,13 @@ type osEntry struct{ name, os string }
 func New(c Config) (*Client, error) {
 	h := c.HTTP
 	if h == nil {
+		// Accepted (Semgrep): verification is skipped only when the owner sets
+		// CC_PVE_INSECURE=1, for Proxmox's self-signed certificate on the LAN.
+		// CC_PVE_CA_FILE is the safe way.
+		// nosemgrep: problem-based-packs.insecure-transport.go-stdlib.bypass-tls-verification.bypass-tls-verification
 		tc := &tls.Config{MinVersion: tls.VersionTLS12}
 		if c.Insecure {
-			tc.InsecureSkipVerify = true // explicit CC_PVE_INSECURE=1 only
+			tc.InsecureSkipVerify = true
 		} else if c.CAFile != "" {
 			pem, err := os.ReadFile(c.CAFile)
 			if err != nil {

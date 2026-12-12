@@ -221,8 +221,8 @@ func (s *SSH) Run(ctx context.Context, r Request, out func(string, []byte)) (int
 	select {
 	case <-ctx.Done():
 		_ = sess.Signal(ssh.SIGTERM)
-		sess.Close()
-		<-done
+		_ = sess.Close()
+		<-done //nolint:errcheck // wait for the session to end; the result is ctx.Err()
 		return -1, ctx.Err()
 	case err := <-done:
 		code := 0
