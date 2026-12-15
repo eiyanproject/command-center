@@ -18,12 +18,15 @@ jobs:
     with:
       coverage-min: 57
       runs-on: '["self-hosted","homelab"]'
-  # The after-update check (scripts/smoke.sh) against the demo. The job has
-  # the runner's Docker socket, and its work directory has the same path on
-  # the box, so the build runs in a throwaway golang container.
+  # The after-update check (scripts/smoke.sh) against the demo, built and run
+  # on the runner itself: no images on the CI box's shared disk.
   smoke:
     runs-on: ["self-hosted", "homelab"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true
       - name: Build cc, start the demo, run the after-update check
-        run: docker run --rm -v "$PWD:/w" -w /w golang:latest bash scripts/ci-smoke.sh
+        run: bash scripts/ci-smoke.sh
