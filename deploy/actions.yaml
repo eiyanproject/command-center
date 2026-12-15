@@ -59,6 +59,27 @@
   timeout: 600
   parallelism: 3
 
+# Homelab's update playbook (homelab docs/UPDATES.md): each system's own
+# update-lxc.sh in turn - snapshot, update, after-update check - stopping at the
+# first failure with the rollback command (and an ntfy alert). Never rolls back
+# by itself. Runs on eiyan2, the node with the homelab checkout and Ansible.
+# Command Center itself is not in the list: it would restart mid-job.
+- slug: update-systems
+  name: Update systems
+  icon: refresh-cw
+  color: blue
+  category: Maintenance
+  executor: host
+  command: ["/home/scripts/homelab/scripts/ansible.sh", "update", "--yes", "-e", "only={{ system }}"]
+  targets: { kind: node, node: eiyan2 }
+  params:
+    - name: system
+      type: enum
+      options: [all, learnbox, recipe-catalog, homelab-monitoring, homelab]
+      default: all
+  danger: confirm
+  timeout: 3600
+
 - slug: restart-service
   name: Restart service
   icon: rotate-cw

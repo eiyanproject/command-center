@@ -144,3 +144,34 @@ func TestShippedActionsYAMLIsValid(t *testing.T) {
 		t.Fatalf("default int param: %v %v", argv, err)
 	}
 }
+
+// "Update systems" runs homelab's update playbook on eiyan2, the node with
+// the homelab checkout and Ansible (homelab docs/UPDATES.md). The choices
+// are ansible/update-systems.json's names plus "all".
+func TestShippedUpdateSystemsAction(t *testing.T) {
+	l, err := Load("../../deploy/actions.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, ok := l.Get("update-systems")
+	if !ok {
+		t.Fatal("update-systems action missing")
+	}
+	if a.Executor != "host" || a.Danger != "confirm" || a.Targets.Kind != "node" || a.Targets.Node != "eiyan2" || a.Timeout != 3600 {
+		t.Fatalf("wrong shape: %+v", a)
+	}
+	want := []string{"all", "learnbox", "recipe-catalog", "homelab-monitoring", "homelab"}
+	if len(a.Params) != 1 || strings.Join(a.Params[0].Options, ",") != strings.Join(want, ",") {
+		t.Fatalf("choices: %+v", a.Params)
+	}
+	argv, err := a.Render(map[string]string{"system": "learnbox"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(argv, " "); got != "/home/scripts/homelab/scripts/ansible.sh update --yes -e only=learnbox" {
+		t.Fatalf("argv: %s", got)
+	}
+	if _, err := a.Render(map[string]string{"system": "command-center"}); err == nil {
+		t.Fatal("a system outside the list must be refused")
+	}
+}
