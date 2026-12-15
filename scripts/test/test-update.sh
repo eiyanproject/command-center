@@ -59,6 +59,26 @@ test_update_snapshot_and_missing_keys() {
 t update_dry_run_changes_nothing   test_update_dry_run_changes_nothing
 t update_installs_new_version      test_update_installs_new_version
 t update_aborts_on_bad_hash        test_update_aborts_on_bad_hash
+
+test_update_runs_the_after_update_check() {
+  make_ct 202 cc-a 192.0.2.202
+  update --yes > "$T/run" 2>&1
+  has "$STUB_LOG" "smoke http://192.0.2.202:8090"
+  has "$T/run" "smoke: 4 ok"
+}
+
+test_update_failed_check_keeps_the_update_and_points_back() {
+  make_ct 202 cc-a 192.0.2.202
+  export STUB_SMOKE_OK=0
+  if update --yes --snapshot > "$T/run" 2>&1; then echo "should have failed"; return 1; fi
+  has "$T/run" "FAIL main-page"
+  has "$T/run" "after-update check failed"
+  has "$T/run" "pct rollback 202"
+  # No automatic rollback: the new binary stays.
+  has "$STUB_CT_ROOT/202/opt/cc/cc" "abc1234"
+}
+t update_runs_the_after_update_check test_update_runs_the_after_update_check
+t update_failed_check_points_back test_update_failed_check_keeps_the_update_and_points_back
 t update_rolls_back_when_not_ready test_update_rolls_back_when_not_ready
 t update_never_touches_config      test_update_never_touches_config
 t update_needs_ctid_when_ambiguous test_update_needs_ctid_when_ambiguous

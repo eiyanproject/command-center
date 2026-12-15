@@ -116,6 +116,20 @@ if ! wait_ready "$CTID"; then
 fi
 echo "  ready: $CURRENT -> $VERSION"
 
+# ---- after-update check ----------------------------------------------------
+# Read-only, from this host (the CT has no curl). It never rolls back by
+# itself: a failure here leaves $VERSION running and says how to go back.
+say "After-update check"
+CT_IP=$(pct config "$CTID" | sed -nE 's/^net0:.*ip=([0-9.]+)\/.*/\1/p')
+if ! "${CC_SMOKE:-$ROOT/scripts/smoke.sh}" "http://${CT_IP}:$CC_PORT"; then
+  if [[ "$SNAPSHOT" == yes ]]; then
+    back="pct rollback $CTID $SNAPNAME"
+  else
+    back="pct exec $CTID -- sh -c 'cp -f /opt/cc/cc.prev /opt/cc/cc && rc-service cc restart'"
+  fi
+  die "the after-update check failed (the FAIL line above); $VERSION is still running. To go back: $back"
+fi
+
 if [[ "$SNAPSHOT" == yes ]]; then
   cat <<SNAP
 

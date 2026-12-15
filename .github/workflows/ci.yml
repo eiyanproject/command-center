@@ -18,3 +18,12 @@ jobs:
     with:
       coverage-min: 57
       runs-on: '["self-hosted","homelab"]'
+  # The after-update check (scripts/smoke.sh) against the demo. The job has
+  # the runner's Docker socket, and its work directory has the same path on
+  # the box, so the build runs in a throwaway golang container.
+  smoke:
+    runs-on: ["self-hosted", "homelab"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build cc, start the demo, run the after-update check
+        run: docker run --rm -v "$PWD:/w" -w /w golang:latest bash scripts/ci-smoke.sh

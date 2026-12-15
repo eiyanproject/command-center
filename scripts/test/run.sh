@@ -31,6 +31,11 @@ setup() {
   echo "ssh-rsa AAAArsa1 root@pve1" > "$SSH_KEY_DIR/ssh_host_rsa_key.pub"
   echo "-----BEGIN CERTIFICATE-----" > "$PVE_DIR/pve-root-ca.pem"
   make_release abc1234
+  # The after-update check, faked: logs its call, fails when STUB_SMOKE_OK=0.
+  export CC_SMOKE="$T/smoke.sh" STUB_SMOKE_OK=1
+  # shellcheck disable=SC2016 # expanded when the stub runs, not here
+  printf '#!/usr/bin/env bash\necho "smoke $*" >> "$STUB_LOG"\n[[ "$STUB_SMOKE_OK" == 1 ]] || { echo "FAIL main-page: no title"; exit 1; }\necho "smoke: 4 ok, 0 failed"\n' > "$CC_SMOKE"
+  chmod +x "$CC_SMOKE"
 }
 teardown() { rm -rf "$T"; }
 
