@@ -1,0 +1,14 @@
+# Weekly update PRs. This repo has Go modules and GitHub Actions; no Docker
+# images or npm/cargo packages (the frontend is vendored, see THIRD_PARTY_NOTICES.md).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

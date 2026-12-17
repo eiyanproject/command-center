@@ -85,6 +85,11 @@ pct exec 202 -- su -s /bin/sh cc -c 'set -a; . /etc/cc/env; /opt/cc/cc adduser <
 
 Monitoring (optional): copy `deploy/monitoring/services.json.snippet` into your scrape targets and `rules-command-center.yml` into its alerting provisioning. The full runbook lives in the project's docs vault (`Deployment`).
 
+## Dependency and OS updates
+
+- **Go modules and GitHub Actions:** Dependabot (`.github/dependabot.yml`) opens weekly PRs; CI (including `govulncheck`) runs on each. Merge after the smoke check is green. `go` in `go.mod` is on a supported release (1.26.x); bump it when Go drops support for it.
+- **Alpine in the CTs:** unattended-upgrades does not exist on Alpine, and an unattended `apk upgrade` could restart things with no one watching. Instead, once a month run the **Update packages (Alpine)** action (`apk-upgrade` in `actions.yaml`) on both CTs, one at a time: from the other instance's UI, after a snapshot (`update-lxc.sh --snapshot` does that for the app). Move to the newest stable Alpine release at least yearly.
+
 ## Backup and recovery
 
 Not set up yet: waiting on backup storage. Until then the only off-CT copies are git (code, `actions.yaml`) and whatever you keep in the password manager (`/etc/cc/env`, `secret.key`, SSH key).
