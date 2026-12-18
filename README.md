@@ -40,11 +40,16 @@ From 900 px wide: side navigation, both nodes side by side, centred dialogs. Pag
 
 Checked in a Chromium browser only (not yet Firefox or Safari).
 
+## Working on the code
+
+Start from the code reference notes in the system's vault (its `Code reference` folder, see `CLAUDE.md`), not from the repo: they map every route, table, env key and function, and end in *Verify this note* blocks that show whether they still match the code.
+
 ## Layout
 
 ```
 cmd/cc            entry point: serve | demo | adduser | totp | version
 internal/config   CC_* environment
+internal/secret   AES-GCM box for the TOTP secret (secret.key)
 internal/store    SQLite (WAL, FKs, migrations/, append-only audit)
 internal/actions  actions.yaml: load, lint, render, target rules
 internal/auth     argon2id, TOTP, sessions, throttle, tickets
