@@ -88,7 +88,7 @@ func New(d Deps) *Server {
 
 func (s *Server) killed() bool { return s.Cfg.KillSwitch || s.Store.Setting("kill_switch") == "1" }
 
-func (s *Server) Handler() http.Handler { return s.wrap(s.mux) }
+func (s *Server) Handler() http.Handler { return s.wrap(s.denyByDefault(s.mux)) }
 
 // ---- helpers ----
 
@@ -193,6 +193,51 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 }
 
 func itoa(i int) string { return strconv.Itoa(i) }
+
+// publicRoutes is the only allowlist of routes reachable without a session
+// (key: "METHOD /path"). Each has its own check or is deliberately open:
+// monitor/summary uses a bearer token; the ws routes use one-shot tickets.
+var publicRoutes = map[string]bool{
+	"GET /healthz":                true,
+	"GET /readyz":                 true,
+	"GET /metrics":                true,
+	"GET /api/v1/monitor/summary": true,
+	"POST /api/v1/login":          true,
+	"POST /api/v1/login/totp":     true,
+}
+
+// isPublic reports whether a request may skip the session gate.
+func isPublic(r *http.Request) bool {
+	p := r.URL.Path
+	if publicRoutes[r.Method+" "+p] {
+		return true
+	}
+	if strings.HasPrefix(p, "/ws/") {
+		return true // ticket-checked in the handler
+	}
+	// Static files: anything outside the API namespace.
+	return !strings.HasPrefix(p, "/api/") && p != "/api"
+}
+
+// denyByDefault answers 401 to any /api/ request without a live session unless
+// it is on the allowlist, so a route added without s.authed is still not public.
+// authed() remains the per-route check for CSRF, Origin and step-up.
+func (s *Server) denyByDefault(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isPublic(r) {
+			c, err := r.Cookie(cookieName)
+			if err != nil {
+				writeErr(w, 401, "unauthenticated", "log in first")
+				return
+			}
+			if _, ok := s.sess.Get(c.Value); !ok {
+				writeErr(w, 401, "unauthenticated", "session expired")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // authed requires a session; unsafe methods also need Origin + CSRF token.
 // stepUp additionally requires a fresh TOTP step-up.

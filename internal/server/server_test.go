@@ -231,6 +231,29 @@ func TestEverythingElseNeedsLogin(t *testing.T) {
 	}
 }
 
+// AUTH-04: a route nobody wrapped in authed() is still closed when logged out.
+func TestUnknownAPIPathDeniedWhenLoggedOut(t *testing.T) {
+	e := newEnv(t)
+	for _, m := range []string{"GET", "POST", "PUT", "DELETE"} {
+		for _, p := range []string{"/api/v1/not-a-route", "/api/", "/api/v2/anything", "/api/v1/jobs/1/new"} {
+			var body any
+			if m != "GET" {
+				body = "{}"
+			}
+			if c, _, _ := e.do(m, p, body); c != 401 {
+				t.Errorf("%s %s = %d, want 401", m, p, c)
+			}
+		}
+	}
+	// Public routes stay public.
+	if c, _, _ := e.do("GET", "/healthz", nil); c != 200 {
+		t.Errorf("healthz = %d", c)
+	}
+	if c, _, _ := e.do("GET", "/", nil); c != 200 {
+		t.Errorf("static / = %d", c)
+	}
+}
+
 func TestLoginRequiresTOTPAndRejectsReplay(t *testing.T) {
 	e := newEnv(t)
 	_, m, _ := e.do("POST", "/api/v1/login", map[string]string{"username": "me", "password": "a-long-test-password"})
